@@ -11,7 +11,7 @@ module Cask
       params(
         casks: ::Cask::Cask, verbose: T::Boolean, force: T::Boolean, skip_cask_deps: T::Boolean, binaries: T::Boolean,
         require_sha: T::Boolean, quarantine: T::Boolean, zap: T::Boolean, skip_prefetch: T::Boolean,
-        download_queue: T.nilable(Homebrew::DownloadQueue)
+        fetch_pool: T.nilable(Homebrew::FetchPool)
       ).void
     }
     def self.reinstall_casks(
@@ -24,18 +24,18 @@ module Cask
       quarantine: false,
       zap: false,
       skip_prefetch: false,
-      download_queue: nil
+      fetch_pool: nil
     )
       require "cask/installer"
 
       quarantine = true if quarantine.nil?
-      created_download_queue = T.let(false, T::Boolean)
-      if download_queue.nil?
+      created_fetch_pool = T.let(false, T::Boolean)
+      if fetch_pool.nil?
         if skip_prefetch
-          download_queue = Homebrew.default_download_queue
+          fetch_pool = Homebrew.default_fetch_pool
         else
-          download_queue = Homebrew::DownloadQueue.new(pour: true)
-          created_download_queue = true
+          fetch_pool = Homebrew::FetchPool.new(pour: true)
+          created_fetch_pool = true
         end
       end
 
@@ -52,7 +52,7 @@ module Cask
             reinstall:      true,
             quarantine:,
             zap:,
-            download_queue:,
+            fetch_pool:,
             defer_fetch:    true,
           )
         end
@@ -63,10 +63,10 @@ module Cask
           oh1 "Fetching downloads for: #{casks.map { |cask| Formatter.identifier(cask.full_name) }.to_sentence}",
               truncate: false
           cask_installers.each(&:enqueue_downloads)
-          download_queue.fetch
+          fetch_pool.fetch
         end
       ensure
-        download_queue.shutdown if created_download_queue
+        fetch_pool.shutdown if created_fetch_pool
       end
 
       exit 1 if Homebrew.failed?

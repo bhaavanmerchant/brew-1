@@ -58,7 +58,7 @@ class SoftwareSpec
 
   def_delegators :@resource, :stage, :fetch, :verify_download_integrity, :source_modified_time,
                  :cached_download, :clear_cache, :checksum, :mirrors, :specs, :using, :version, :mirror,
-                 :downloader, :download_queue_name, :download_queue_type
+                 :downloader, :fetch_pool_name, :fetch_pool_type
 
   def_delegators :@resource, :sha256
 

@@ -4,7 +4,7 @@
 require "cachable"
 require "api"
 require "api/source_download"
-require "download_queue"
+require "fetch_pool"
 
 module Homebrew
   module API
@@ -50,23 +50,23 @@ module Homebrew
       end
 
       sig {
-        params(download_queue: Homebrew::DownloadQueue, stale_seconds: T.nilable(Integer), enqueue: T::Boolean)
+        params(fetch_pool: Homebrew::FetchPool, stale_seconds: T.nilable(Integer), enqueue: T::Boolean)
           .returns([T::Hash[String, T.untyped], T::Boolean])
       }
-      def self.fetch_formula_api!(download_queue: Homebrew.default_download_queue, stale_seconds: nil,
+      def self.fetch_formula_api!(fetch_pool: Homebrew.default_fetch_pool, stale_seconds: nil,
                                   enqueue: false)
-        json_contents, updated = Homebrew::API.fetch_json_api_file(formula_endpoint, stale_seconds:, download_queue:,
+        json_contents, updated = Homebrew::API.fetch_json_api_file(formula_endpoint, stale_seconds:, fetch_pool:,
                                                                    enqueue:)
         [T.cast(json_contents, T::Hash[String, T.untyped]), updated]
       end
 
       sig {
-        params(download_queue: Homebrew::DownloadQueue, stale_seconds: T.nilable(Integer), enqueue: T::Boolean)
+        params(fetch_pool: Homebrew::FetchPool, stale_seconds: T.nilable(Integer), enqueue: T::Boolean)
           .returns([T::Hash[String, T.untyped], T::Boolean])
       }
-      def self.fetch_cask_api!(download_queue: Homebrew.default_download_queue, stale_seconds: nil,
+      def self.fetch_cask_api!(fetch_pool: Homebrew.default_fetch_pool, stale_seconds: nil,
                                enqueue: false)
-        json_contents, updated = Homebrew::API.fetch_json_api_file(cask_endpoint, stale_seconds:, download_queue:,
+        json_contents, updated = Homebrew::API.fetch_json_api_file(cask_endpoint, stale_seconds:, fetch_pool:,
                                                                    enqueue:)
         [T.cast(json_contents, T::Hash[String, T.untyped]), updated]
       end

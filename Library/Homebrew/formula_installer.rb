@@ -46,8 +46,8 @@ class FormulaInstaller
   sig { returns(T::Boolean) }
   attr_accessor :link_keg
 
-  sig { returns(Homebrew::DownloadQueue) }
-  attr_accessor :download_queue
+  sig { returns(Homebrew::FetchPool) }
+  attr_accessor :fetch_pool
 
   sig {
     params(
@@ -142,7 +142,7 @@ class FormulaInstaller
     @hold_locks = T.let(false, T::Boolean)
     @show_summary_heading = T.let(false, T::Boolean)
     @etc_var_preinstall = T.let([], T::Array[Pathname])
-    @download_queue = T.let(Homebrew.default_download_queue, Homebrew::DownloadQueue)
+    @fetch_pool = T.let(Homebrew.default_fetch_pool, Homebrew::FetchPool)
 
     # Take the original formula instance, which might have been swapped from an API instance to a source instance
     @formula = T.let(T.must(previously_fetched_formula), Formula) if previously_fetched_formula
@@ -327,7 +327,7 @@ class FormulaInstaller
       # Needs to be done before expand_dependencies for compute_dependencies
       fetch_bottle_tab(enqueue: true)
     elsif formula.loaded_from_api?
-      Homebrew::API::Formula.source_download(formula, download_queue:, enqueue: true)
+      Homebrew::API::Formula.source_download(formula, fetch_pool:, enqueue: true)
     end
 
     fetch_fetch_deps unless ignore_deps?
@@ -839,7 +839,7 @@ on_request: installed_on_request?, options:)
       quiet:                      quiet?,
       verbose:                    verbose?,
     )
-    fi.download_queue = download_queue
+    fi.fetch_pool = fetch_pool
     fi.prelude
     fi.enqueue_fetch
   end
@@ -1399,7 +1399,7 @@ on_request: installed_on_request?, options:)
     if (bottle = formula.bottle) &&
        (manifest_resource = bottle.github_packages_manifest_resource) &&
        enqueue
-      download_queue.enqueue(manifest_resource)
+      fetch_pool.enqueue(manifest_resource)
     else
       begin
         formula.fetch_bottle_tab(quiet: quiet)
@@ -1414,7 +1414,7 @@ on_request: installed_on_request?, options:)
   sig { void }
   def fetch
     enqueue_fetch
-    download_queue.fetch
+    fetch_pool.fetch
   end
 
   sig { void }
@@ -1434,7 +1434,7 @@ on_request: installed_on_request?, options:)
     else
       @formula = Homebrew::API::Formula.source_download_formula(formula) if formula.loaded_from_api?
 
-      formula.enqueue_resources_and_patches(download_queue:)
+      formula.enqueue_resources_and_patches(fetch_pool:)
 
       downloadable_object = downloadable
 
@@ -1449,7 +1449,7 @@ on_request: installed_on_request?, options:)
                           (formula.tap&.core_tap? || false) &&
                           formula.name != "gh"
     # Check attestation after download completes.
-    download_queue.enqueue(downloadable_object, check_attestation:)
+    fetch_pool.enqueue(downloadable_object, check_attestation:)
 
     self.class.fetched << formula
   rescue CannotInstallFormulaError
@@ -1479,7 +1479,7 @@ on_request: installed_on_request?, options:)
       formula.rack.mkpath
 
       # Download queue may have already extracted the bottle to a temporary directory.
-      # We cannot rely on `download_queue` here as dependencies may be poured by another installer.
+      # We cannot rely on `fetch_pool` here as dependencies may be poured by another installer.
       formula_prefix_relative_to_cellar = formula.prefix.relative_path_from(HOMEBREW_CELLAR)
       bottle_tmp_keg = HOMEBREW_TEMP_CELLAR/formula_prefix_relative_to_cellar
       bottle_poured_file = Pathname("#{bottle_tmp_keg}.poured")

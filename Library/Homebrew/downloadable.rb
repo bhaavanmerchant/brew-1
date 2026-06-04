@@ -66,14 +66,14 @@ module Downloadable
   end
 
   sig { returns(String) }
-  def download_queue_name = download_name
+  def fetch_pool_name = download_name
 
   sig { abstract.returns(String) }
-  def download_queue_type; end
+  def fetch_pool_type; end
 
   sig(:final) { returns(String) }
-  def download_queue_message
-    "#{download_queue_type} #{download_queue_name}"
+  def fetch_pool_message
+    "#{fetch_pool_type} #{fetch_pool_name}"
   end
 
   sig(:final) { returns(T::Boolean) }

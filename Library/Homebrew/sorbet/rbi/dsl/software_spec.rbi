@@ -16,10 +16,10 @@ class SoftwareSpec
   def clear_cache(*args, &block); end
 
   sig { params(args: T.untyped, block: T.untyped).returns(T.untyped) }
-  def download_queue_name(*args, &block); end
+  def fetch_pool_name(*args, &block); end
 
   sig { params(args: T.untyped, block: T.untyped).returns(T.untyped) }
-  def download_queue_type(*args, &block); end
+  def fetch_pool_type(*args, &block); end
 
   sig { params(args: T.untyped, block: T.untyped).returns(T.untyped) }
   def downloader(*args, &block); end

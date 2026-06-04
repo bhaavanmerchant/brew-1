@@ -173,20 +173,20 @@ module Homebrew
         formulae = Homebrew::Attestation.sort_formulae_for_install(formulae) if Homebrew::Attestation.enabled?
 
         prefetched_casks = T.let(false, T::Boolean)
-        shared_download_queue = T.let(nil, T.nilable(Homebrew::DownloadQueue))
+        shared_fetch_pool = T.let(nil, T.nilable(Homebrew::FetchPool))
         if !args.dry_run? && !only_upgrade_formulae && !only_upgrade_casks
-          shared_download_queue = Homebrew::DownloadQueue.new(pour: true)
+          shared_fetch_pool = Homebrew::FetchPool.new(pour: true)
           begin
             upgrade_outdated_formulae!(
               formulae,
               prefetch_only:          true,
-              download_queue:         shared_download_queue,
+              fetch_pool:         shared_fetch_pool,
               prefetch_names:         prefetched_formulae_names,
               show_downloads_heading: false,
             )
             prefetched_casks = prefetch_outdated_casks!(
               casks,
-              download_queue:         shared_download_queue,
+              fetch_pool:         shared_fetch_pool,
               prefetch_names:         prefetched_cask_names,
               show_downloads_heading: false,
             )
@@ -194,9 +194,9 @@ module Homebrew
               formula_names: prefetched_formulae_names,
               cask_names:    prefetched_cask_names,
             )
-            shared_download_queue.fetch
+            shared_fetch_pool.fetch
           ensure
-            shared_download_queue.shutdown
+            shared_fetch_pool.shutdown
           end
         end
 
@@ -205,7 +205,7 @@ module Homebrew
           upgrade_outdated_casks!(
             casks,
             skip_prefetch:  prefetched_casks,
-            download_queue: nil,
+            fetch_pool: nil,
           )
         end
 
@@ -343,13 +343,13 @@ module Homebrew
           formulae:               T::Array[Formula],
           prefetch_only:          T::Boolean,
           use_prefetched:         T::Boolean,
-          download_queue:         T.nilable(Homebrew::DownloadQueue),
+          fetch_pool:         T.nilable(Homebrew::FetchPool),
           prefetch_names:         T.nilable(T::Array[String]),
           show_downloads_heading: T::Boolean,
         ).returns(T::Boolean)
       }
       def upgrade_outdated_formulae!(formulae, prefetch_only: false, use_prefetched: false,
-                                     download_queue: nil,
+                                     fetch_pool: nil,
                                      prefetch_names: nil,
                                      show_downloads_heading: true)
         return false if args.cask?
@@ -363,9 +363,9 @@ module Homebrew
         return false if context.blank?
 
         if prefetch_only
-          prefetch_download_queue = download_queue || Homebrew.default_download_queue
+          prefetch_fetch_pool = fetch_pool || Homebrew.default_fetch_pool
           valid_formula_installers = Install.enqueue_formulae(context.formulae_installer,
-                                                              download_queue: prefetch_download_queue)
+                                                              fetch_pool: prefetch_fetch_pool)
           if show_downloads_heading
             Install.show_combined_fetch_downloads_heading(
               formula_names: valid_formula_installers.map { |fi| fi.formula.name },
@@ -407,12 +407,12 @@ module Homebrew
       end
 
       sig {
-        params(casks: T::Array[Cask::Cask], download_queue: Homebrew::DownloadQueue,
+        params(casks: T::Array[Cask::Cask], fetch_pool: Homebrew::FetchPool,
                prefetch_names: T.nilable(T::Array[String]),
                show_downloads_heading: T::Boolean)
           .returns(T::Boolean)
       }
-      def prefetch_outdated_casks!(casks, download_queue:, prefetch_names: nil, show_downloads_heading: true)
+      def prefetch_outdated_casks!(casks, fetch_pool:, prefetch_names: nil, show_downloads_heading: true)
         return false if args.formula?
 
         outdated_casks = Cask::Upgrade.outdated_casks(
@@ -445,7 +445,7 @@ module Homebrew
             require_sha:    args.require_sha?,
             upgrade:        true,
             quarantine:     args.quarantine?,
-            download_queue:,
+            fetch_pool:,
             defer_fetch:    true,
           )
         end
@@ -462,11 +462,11 @@ module Homebrew
 
       sig {
         params(casks: T::Array[Cask::Cask], skip_prefetch: T::Boolean,
-               download_queue: T.nilable(Homebrew::DownloadQueue))
+               fetch_pool: T.nilable(Homebrew::FetchPool))
           .returns(T::Boolean)
       }
       def upgrade_outdated_casks!(casks, skip_prefetch: false,
-                                  download_queue: nil)
+                                  fetch_pool: nil)
         return false if args.formula?
 
         Install.ask_casks casks if args.ask?
@@ -485,7 +485,7 @@ module Homebrew
           verbose:             args.verbose?,
           quiet:               args.quiet?,
           skip_prefetch:,
-          download_queue:,
+          fetch_pool:,
           args:,
         )
       rescue => e

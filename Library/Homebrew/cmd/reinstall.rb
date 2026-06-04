@@ -146,7 +146,7 @@ module Homebrew
         end
 
         formulae = Homebrew::Attestation.sort_formulae_for_install(formulae) if Homebrew::Attestation.enabled?
-        shared_download_queue = T.let(nil, T.nilable(Homebrew::DownloadQueue))
+        shared_fetch_pool = T.let(nil, T.nilable(Homebrew::FetchPool))
         casks_prefetched = T.let(false, T::Boolean)
 
         unless formulae.empty?
@@ -195,7 +195,7 @@ module Homebrew
           Install.ask_formulae(formulae_installers, dependants, args: args) if args.ask?
 
           valid_formula_installers = if casks.any?
-            shared_download_queue = Homebrew::DownloadQueue.new(pour: true)
+            shared_fetch_pool = Homebrew::FetchPool.new(pour: true)
             begin
               Install.show_combined_fetch_downloads_heading(
                 formula_names: formulae_installers.map { |fi| fi.formula.name },
@@ -203,7 +203,7 @@ module Homebrew
               )
 
               valid_formula_installers = Install.enqueue_formulae(formulae_installers,
-                                                                  download_queue: shared_download_queue)
+                                                                  fetch_pool: shared_fetch_pool)
 
               require "cask/installer"
               fetch_cask_installers = casks.map do |cask|
@@ -217,16 +217,16 @@ module Homebrew
                   reinstall:      true,
                   quarantine:     args.quarantine?,
                   zap:            args.zap?,
-                  download_queue: shared_download_queue,
+                  fetch_pool: shared_fetch_pool,
                   defer_fetch:    true,
                 )
               end
               Install.enqueue_cask_installers(fetch_cask_installers)
-              shared_download_queue.fetch
+              shared_fetch_pool.fetch
               casks_prefetched = true
               valid_formula_installers
             ensure
-              shared_download_queue.shutdown
+              shared_fetch_pool.shutdown
             end
           else
             Install.fetch_formulae(formulae_installers)
@@ -269,7 +269,7 @@ module Homebrew
               quarantine:     args.quarantine?,
               zap:            args.zap?,
               skip_prefetch:  casks_prefetched,
-              download_queue: nil,
+              fetch_pool: nil,
             )
           rescue => e
             ofail e

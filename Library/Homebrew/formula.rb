@@ -3407,13 +3407,13 @@ class Formula
     end
   end
 
-  sig { params(download_queue: Homebrew::DownloadQueue).void }
-  def enqueue_resources_and_patches(download_queue:)
+  sig { params(fetch_pool: Homebrew::FetchPool).void }
+  def enqueue_resources_and_patches(fetch_pool:)
     resources.each do |resource|
-      download_queue.enqueue(resource)
-      resource.patches.select(&:external?).each { |patch| download_queue.enqueue(patch.resource) }
+      fetch_pool.enqueue(resource)
+      resource.patches.select(&:external?).each { |patch| fetch_pool.enqueue(patch.resource) }
     end
-    patchlist.select(&:external?).each { |patch| download_queue.enqueue(patch.resource) }
+    patchlist.select(&:external?).each { |patch| fetch_pool.enqueue(patch.resource) }
   end
 
   sig { void }

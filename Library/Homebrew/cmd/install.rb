@@ -338,14 +338,14 @@ module Homebrew
         Install.ask_formulae(formulae_installer, dependants, args: args) if args.ask?
 
         if !args.dry_run? && (formulae_installer.any? || fetch_casks.any?)
-          download_queue = Homebrew::DownloadQueue.new(pour: true)
+          fetch_pool = Homebrew::FetchPool.new(pour: true)
           begin
             Install.show_combined_fetch_downloads_heading(
               formula_names: formulae_installer.map { |fi| fi.formula.name },
               cask_names:    fetch_casks.map(&:full_name),
             )
 
-            formulae_installer = Install.enqueue_formulae(formulae_installer, download_queue:)
+            formulae_installer = Install.enqueue_formulae(formulae_installer, fetch_pool:)
 
             if fetch_casks.any?
               fetch_cask_installers = fetch_casks.map do |cask|
@@ -359,7 +359,7 @@ module Homebrew
                   require_sha:    args.require_sha?,
                   quarantine:     args.quarantine?,
                   zap:            args.zap?,
-                  download_queue:,
+                  fetch_pool:,
                   defer_fetch:    true,
                 )
               end
@@ -367,9 +367,9 @@ module Homebrew
               Install.enqueue_cask_installers(fetch_cask_installers)
             end
 
-            download_queue.fetch
+            fetch_pool.fetch
           ensure
-            download_queue.shutdown
+            fetch_pool.shutdown
           end
         end
 

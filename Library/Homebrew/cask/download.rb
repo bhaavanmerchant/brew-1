@@ -90,10 +90,10 @@ module Cask
     end
 
     sig { override.returns(String) }
-    def download_queue_name = "#{cask.token} (#{version})"
+    def fetch_pool_name = "#{cask.token} (#{version})"
 
     sig { override.returns(String) }
-    def download_queue_type = "Cask"
+    def fetch_pool_type = "Cask"
 
     private
 

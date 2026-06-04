@@ -30,10 +30,10 @@ module Homebrew
     end
 
     sig { override.returns(String) }
-    def download_queue_name = downloadable.download_queue_name
+    def fetch_pool_name = downloadable.fetch_pool_name
 
     sig { override.returns(String) }
-    def download_queue_type = downloadable.download_queue_type
+    def fetch_pool_type = downloadable.fetch_pool_type
 
     sig { override.returns(Pathname) }
     def cached_download = downloadable.cached_download

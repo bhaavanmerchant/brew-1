@@ -5,7 +5,7 @@ require "abstract_command"
 require "formula"
 require "fetch"
 require "cask/download"
-require "download_queue"
+require "fetch_pool"
 
 module Homebrew
   module Cmd
@@ -128,9 +128,9 @@ module Homebrew
                     end
 
                     if (manifest_resource = bottle.github_packages_manifest_resource)
-                      download_queue.enqueue(manifest_resource)
+                      fetch_pool.enqueue(manifest_resource)
                     end
-                    download_queue.enqueue(bottle)
+                    fetch_pool.enqueue(bottle)
                   rescue Interrupt
                     raise
                   rescue => e
@@ -147,10 +147,10 @@ module Homebrew
                 next if fetched_bottle
 
                 if (resource = formula.resource)
-                  download_queue.enqueue(resource)
+                  fetch_pool.enqueue(resource)
                 end
 
-                formula.enqueue_resources_and_patches(download_queue:)
+                formula.enqueue_resources_and_patches(fetch_pool:)
               end
             end
           else
@@ -170,15 +170,15 @@ module Homebrew
                 quarantine = true if quarantine.nil?
 
                 download = Cask::Download.new(cask, quarantine:)
-                download_queue.enqueue(download)
+                fetch_pool.enqueue(download)
               end
             end
           end
         end
 
-        download_queue.fetch
+        fetch_pool.fetch
       ensure
-        download_queue.shutdown
+        fetch_pool.shutdown
       end
 
       private
@@ -188,11 +188,11 @@ module Homebrew
         @retries ||= T.let(args.retry? ? FETCH_MAX_TRIES : 1, T.nilable(Integer))
       end
 
-      sig { returns(DownloadQueue) }
-      def download_queue
-        @download_queue ||= T.let(begin
-          DownloadQueue.new(retries:, force: args.force?)
-        end, T.nilable(DownloadQueue))
+      sig { returns(FetchPool) }
+      def fetch_pool
+        @fetch_pool ||= T.let(begin
+          FetchPool.new(retries:, force: args.force?)
+        end, T.nilable(FetchPool))
       end
     end
   end

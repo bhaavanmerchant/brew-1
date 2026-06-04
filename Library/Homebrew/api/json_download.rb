@@ -49,7 +49,7 @@ module Homebrew
       end
 
       sig { override.returns(String) }
-      def download_queue_type = "JSON API"
+      def fetch_pool_type = "JSON API"
     end
   end
 end

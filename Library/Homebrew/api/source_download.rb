@@ -37,7 +37,7 @@ module Homebrew
       end
 
       sig { override.returns(String) }
-      def download_queue_type = "API Source"
+      def fetch_pool_type = "API Source"
 
       sig { override.returns(Pathname) }
       def cache

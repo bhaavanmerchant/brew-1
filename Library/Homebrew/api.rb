@@ -8,7 +8,7 @@ require "api/internal"
 require "api/formula_struct"
 require "api/cask_struct"
 require "base64"
-require "download_queue"
+require "fetch_pool"
 require "utils/output"
 
 module Homebrew
@@ -54,12 +54,12 @@ module Homebrew
         endpoint:       String,
         target:         Pathname,
         stale_seconds:  T.nilable(Integer),
-        download_queue: DownloadQueue,
+        fetch_pool: FetchPool,
         enqueue:        T::Boolean,
       ).returns([T.any(T::Array[T.untyped], T::Hash[String, T.untyped]), T::Boolean])
     }
     def self.fetch_json_api_file(endpoint, target: HOMEBREW_CACHE_API/endpoint,
-                                 stale_seconds: nil, download_queue: Homebrew.default_download_queue,
+                                 stale_seconds: nil, fetch_pool: Homebrew.default_fetch_pool,
                                  enqueue: false)
       # Lazy-load dependency.
       require "development_tools"
@@ -87,7 +87,7 @@ module Homebrew
         unless skip_download
           require "api/json_download"
           download = Homebrew::API::JSONDownload.new(endpoint, target:, stale_seconds:)
-          download_queue.enqueue(download)
+          fetch_pool.enqueue(download)
         end
         return [{}, false]
       end
@@ -170,7 +170,7 @@ module Homebrew
 
     sig { void }
     def self.fetch_api_files!
-      download_queue = Homebrew::DownloadQueue.new
+      fetch_pool = Homebrew::FetchPool.new
 
       stale_seconds = if ENV["HOMEBREW_API_UPDATED"].present? ||
                          (Homebrew::EnvConfig.no_auto_update? && !Homebrew::EnvConfig.force_api_auto_update?)
@@ -182,23 +182,23 @@ module Homebrew
       end
 
       if Homebrew::EnvConfig.use_internal_api?
-        Homebrew::API::Internal.fetch_formula_api!(download_queue:, stale_seconds:, enqueue: true)
-        Homebrew::API::Internal.fetch_cask_api!(download_queue:, stale_seconds:, enqueue: true)
+        Homebrew::API::Internal.fetch_formula_api!(fetch_pool:, stale_seconds:, enqueue: true)
+        Homebrew::API::Internal.fetch_cask_api!(fetch_pool:, stale_seconds:, enqueue: true)
       else
-        Homebrew::API::Formula.fetch_api!(download_queue:, stale_seconds:, enqueue: true)
-        Homebrew::API::Formula.fetch_tap_migrations!(download_queue:, stale_seconds: DEFAULT_API_STALE_SECONDS,
+        Homebrew::API::Formula.fetch_api!(fetch_pool:, stale_seconds:, enqueue: true)
+        Homebrew::API::Formula.fetch_tap_migrations!(fetch_pool:, stale_seconds: DEFAULT_API_STALE_SECONDS,
                                                      enqueue: true)
-        Homebrew::API::Cask.fetch_api!(download_queue:, stale_seconds:, enqueue: true)
-        Homebrew::API::Cask.fetch_tap_migrations!(download_queue:, stale_seconds: DEFAULT_API_STALE_SECONDS,
+        Homebrew::API::Cask.fetch_api!(fetch_pool:, stale_seconds:, enqueue: true)
+        Homebrew::API::Cask.fetch_tap_migrations!(fetch_pool:, stale_seconds: DEFAULT_API_STALE_SECONDS,
                                                   enqueue: true)
       end
 
       ENV["HOMEBREW_API_UPDATED"] = "1"
 
       begin
-        download_queue.fetch
+        fetch_pool.fetch
       ensure
-        download_queue.shutdown
+        fetch_pool.shutdown
       end
     end
 

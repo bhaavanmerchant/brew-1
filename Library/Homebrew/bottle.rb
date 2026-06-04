@@ -224,10 +224,10 @@ class Bottle
   end
 
   sig { override.returns(String) }
-  def download_queue_type = "Bottle"
+  def fetch_pool_type = "Bottle"
 
   sig { override.returns(String) }
-  def download_queue_name = "#{name} (#{resource.version})"
+  def fetch_pool_name = "#{name} (#{resource.version})"
 
   private
 

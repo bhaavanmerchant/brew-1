@@ -4,7 +4,7 @@
 require "cachable"
 require "api"
 require "api/source_download"
-require "download_queue"
+require "fetch_pool"
 require "autobump_constants"
 require "api/formula/formula_struct_generator"
 
@@ -39,11 +39,11 @@ module Homebrew
       sig {
         params(
           formula:        ::Formula,
-          download_queue: Homebrew::DownloadQueue,
+          fetch_pool: Homebrew::FetchPool,
           enqueue:        T::Boolean,
         ).returns(Homebrew::API::SourceDownload)
       }
-      def self.source_download(formula, download_queue: Homebrew.default_download_queue, enqueue: false)
+      def self.source_download(formula, fetch_pool: Homebrew.default_fetch_pool, enqueue: false)
         path = formula.ruby_source_path || "Formula/#{formula.name}.rb"
         git_head = formula.tap_git_head || "HEAD"
         tap = formula.tap&.full_name || "Homebrew/homebrew-core"
@@ -55,7 +55,7 @@ module Homebrew
         )
 
         if enqueue
-          download_queue.enqueue(download)
+          fetch_pool.enqueue(download)
         elsif !download.symlink_location.exist?
           download.fetch
         end
@@ -81,20 +81,20 @@ module Homebrew
       end
 
       sig {
-        params(download_queue: Homebrew::DownloadQueue, stale_seconds: T.nilable(Integer), enqueue: T::Boolean)
+        params(fetch_pool: Homebrew::FetchPool, stale_seconds: T.nilable(Integer), enqueue: T::Boolean)
           .returns([T.any(T::Array[T.untyped], T::Hash[String, T.untyped]), T::Boolean])
       }
-      def self.fetch_api!(download_queue: Homebrew.default_download_queue, stale_seconds: nil, enqueue: false)
-        Homebrew::API.fetch_json_api_file DEFAULT_API_FILENAME, stale_seconds:, download_queue:, enqueue:
+      def self.fetch_api!(fetch_pool: Homebrew.default_fetch_pool, stale_seconds: nil, enqueue: false)
+        Homebrew::API.fetch_json_api_file DEFAULT_API_FILENAME, stale_seconds:, fetch_pool:, enqueue:
       end
 
       sig {
-        params(download_queue: Homebrew::DownloadQueue, stale_seconds: T.nilable(Integer), enqueue: T::Boolean)
+        params(fetch_pool: Homebrew::FetchPool, stale_seconds: T.nilable(Integer), enqueue: T::Boolean)
           .returns([T.any(T::Array[T.untyped], T::Hash[String, T.untyped]), T::Boolean])
       }
-      def self.fetch_tap_migrations!(download_queue: Homebrew.default_download_queue, stale_seconds: nil,
+      def self.fetch_tap_migrations!(fetch_pool: Homebrew.default_fetch_pool, stale_seconds: nil,
                                      enqueue: false)
-        Homebrew::API.fetch_json_api_file "formula_tap_migrations.jws.json", stale_seconds:, download_queue:, enqueue:
+        Homebrew::API.fetch_json_api_file "formula_tap_migrations.jws.json", stale_seconds:, fetch_pool:, enqueue:
       end
 
       sig { returns(T::Boolean) }

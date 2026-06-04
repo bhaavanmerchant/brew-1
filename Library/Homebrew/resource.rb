@@ -60,7 +60,7 @@ class Resource
   end
 
   sig { override.returns(String) }
-  def download_queue_type = "Resource"
+  def fetch_pool_type = "Resource"
 
   # Verifies download and unpacks it.
   # The block may call `|resource, staging| staging.retain!` to retain the staging
@@ -278,10 +278,10 @@ class Resource
   # A resource for a formula.
   class Formula < Resource
     sig { override.returns(String) }
-    def download_queue_type = "Formula"
+    def fetch_pool_type = "Formula"
 
     sig { override.returns(String) }
-    def download_queue_name = "#{T.must(owner).name} (#{version})"
+    def fetch_pool_name = "#{T.must(owner).name} (#{version})"
   end
 
   # A resource containing a Go package.
@@ -330,10 +330,10 @@ class Resource
     end
 
     sig { override.returns(String) }
-    def download_queue_type = "Bottle Manifest"
+    def fetch_pool_type = "Bottle Manifest"
 
     sig { override.returns(String) }
-    def download_queue_name = "#{bottle.name} (#{bottle.resource.version})"
+    def fetch_pool_name = "#{bottle.name} (#{bottle.resource.version})"
 
     private
 
@@ -389,10 +389,10 @@ class Resource
     end
 
     sig { override.returns(String) }
-    def download_queue_type = "Patch"
+    def fetch_pool_type = "Patch"
 
     sig { override.returns(String) }
-    def download_queue_name
+    def fetch_pool_name
       if (last_url_component = url.to_s.split("/").last)
         return last_url_component
       end

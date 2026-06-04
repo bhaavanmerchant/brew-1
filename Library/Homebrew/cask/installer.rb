@@ -25,7 +25,7 @@ module Cask
         skip_cask_deps: T::Boolean, binaries: T::Boolean, verbose: T::Boolean, zap: T::Boolean,
         require_sha: T::Boolean, upgrade: T::Boolean, reinstall: T::Boolean, installed_as_dependency: T::Boolean,
         installed_on_request: T::Boolean, quarantine: T::Boolean, verify_download_integrity: T::Boolean,
-        quiet: T::Boolean, download_queue: Homebrew::DownloadQueue, defer_fetch: T::Boolean
+        quiet: T::Boolean, fetch_pool: Homebrew::FetchPool, defer_fetch: T::Boolean
       ).void
     }
     def initialize(cask, command: SystemCommand, force: false, adopt: false,
@@ -33,7 +33,7 @@ module Cask
                    zap: false, require_sha: false, upgrade: false, reinstall: false,
                    installed_as_dependency: false, installed_on_request: true,
                    quarantine: true, verify_download_integrity: true, quiet: false,
-                   download_queue: Homebrew.default_download_queue, defer_fetch: false)
+                   fetch_pool: Homebrew.default_fetch_pool, defer_fetch: false)
       @cask = cask
       @command = command
       @force = force
@@ -50,7 +50,7 @@ module Cask
       @quarantine = quarantine
       @verify_download_integrity = verify_download_integrity
       @quiet = quiet
-      @download_queue = download_queue
+      @fetch_pool = fetch_pool
       @defer_fetch = T.let(defer_fetch, T::Boolean)
       @ran_prelude = T.let(false, T::Boolean)
     end
@@ -854,7 +854,7 @@ on_request: true)
 
     sig { void }
     def enqueue_downloads
-      download_queue = @download_queue
+      fetch_pool = @fetch_pool
 
       # FIXME: We need to load Cask source before enqueuing to support
       # language-specific URLs, but this will block the main process.
@@ -862,11 +862,11 @@ on_request: true)
         if @cask.languages.any?
           load_cask_from_source_api!
         else
-          Homebrew::API::Cask.source_download(@cask, download_queue:, enqueue: true)
+          Homebrew::API::Cask.source_download(@cask, fetch_pool:, enqueue: true)
         end
       end
 
-      download_queue.enqueue(downloader)
+      fetch_pool.enqueue(downloader)
     end
 
     private

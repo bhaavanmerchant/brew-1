@@ -14,7 +14,7 @@ module Homebrew
   class CancelledDownloadError < StandardError; end
 
   # Manages a queue of concurrent downloads with cooperative cancellation support.
-  class DownloadQueue
+  class FetchPool
     include Utils::Output::Mixin
 
     sig { params(retries: Integer, force: T::Boolean, pour: T::Boolean).void }
@@ -77,12 +77,12 @@ module Homebrew
         rescue CancelledDownloadError
           next
         rescue ChecksumMismatchError => e
-          ofail "#{downloadable.download_queue_type} reports different checksum: #{e.expected}"
+          ofail "#{downloadable.fetch_pool_type} reports different checksum: #{e.expected}"
         rescue => e
           raise e unless bottle_manifest_error?(downloadable, e)
         end
       else
-        message_length_max = downloads.keys.map { |download| download.download_queue_message.length }.max || 0
+        message_length_max = downloads.keys.map { |download| download.fetch_pool_message.length }.max || 0
         remaining_downloads = downloads.dup.to_a
         previous_pending_line_count = 0
 
@@ -95,7 +95,7 @@ module Homebrew
             next 1 if exception.is_a?(CancelledDownloadError)
             next 1 if bottle_manifest_error?(downloadable, exception)
 
-            message = downloadable.download_queue_message
+            message = downloadable.fetch_pool_message
             if tty
               message = message_with_progress(downloadable, future, message, message_length_max)
               stdout_print_and_flush "#{status} #{message}#{"\n" unless last}"
@@ -106,7 +106,7 @@ module Homebrew
             if future.rejected?
               if exception.is_a?(ChecksumMismatchError)
                 actual = Digest::SHA256.file(downloadable.cached_download).hexdigest
-                actual_message, expected_message = align_checksum_mismatch_message(downloadable.download_queue_type)
+                actual_message, expected_message = align_checksum_mismatch_message(downloadable.fetch_pool_type)
 
                 ofail "#{actual_message} #{exception.expected}"
                 puts "#{expected_message} #{actual}"
@@ -382,17 +382,17 @@ module Homebrew
     end
   end
 
-  sig { returns(DownloadQueue) }
-  def self.default_download_queue
-    @default_download_queue ||= T.let(DownloadQueue.new, T.nilable(DownloadQueue))
+  sig { returns(FetchPool) }
+  def self.default_fetch_pool
+    @default_fetch_pool ||= T.let(FetchPool.new, T.nilable(FetchPool))
   end
 
   sig { void }
-  def self.shutdown_default_download_queue
-    @default_download_queue&.shutdown
+  def self.shutdown_default_fetch_pool
+    @default_fetch_pool&.shutdown
   end
 
   at_exit do
-    Homebrew.shutdown_default_download_queue
+    Homebrew.shutdown_default_fetch_pool
   end
 end

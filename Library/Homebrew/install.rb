@@ -6,7 +6,7 @@ require "fileutils"
 require "hardware"
 require "development_tools"
 require "upgrade"
-require "download_queue"
+require "fetch_pool"
 require "utils/output"
 
 module Homebrew
@@ -332,30 +332,30 @@ module Homebrew
       sig {
         params(
           formula_installers:      T::Array[FormulaInstaller],
-          download_queue:          T.nilable(Homebrew::DownloadQueue),
+          fetch_pool:          T.nilable(Homebrew::FetchPool),
           fetch_after_enqueue:     T::Boolean,
-          shutdown_download_queue: T::Boolean,
+          shutdown_fetch_pool: T::Boolean,
           show_downloads_heading:  T::Boolean,
         ).returns(T::Array[FormulaInstaller])
       }
       def fetch_formulae(
         formula_installers,
-        download_queue: nil,
+        fetch_pool: nil,
         fetch_after_enqueue: true,
-        shutdown_download_queue: true,
+        shutdown_fetch_pool: true,
         show_downloads_heading: true
       )
         formulae_names_to_install = formula_installers.map { |fi| fi.formula.name }
         return formula_installers if formulae_names_to_install.empty?
 
-        download_queue = T.let(download_queue || Homebrew::DownloadQueue.new(pour: true), Homebrew::DownloadQueue)
+        fetch_pool = T.let(fetch_pool || Homebrew::FetchPool.new(pour: true), Homebrew::FetchPool)
 
         if show_downloads_heading
           formula_sentence = formulae_names_to_install.map { |name| Formatter.identifier(name) }.to_sentence
           oh1 "Fetching downloads for: #{formula_sentence}", truncate: false
         end
         formula_installers.each do |fi|
-          fi.download_queue = download_queue
+          fi.fetch_pool = fetch_pool
         end
 
         valid_formula_installers = formula_installers.dup
@@ -374,22 +374,22 @@ module Homebrew
             end
             next if step == :enqueue_fetch && !fetch_after_enqueue
 
-            download_queue.fetch
+            fetch_pool.fetch
           end
         ensure
-          download_queue.shutdown if shutdown_download_queue
+          fetch_pool.shutdown if shutdown_fetch_pool
         end
 
         valid_formula_installers
       end
 
-      sig { params(formula_installers: T::Array[FormulaInstaller], download_queue: Homebrew::DownloadQueue).returns(T::Array[FormulaInstaller]) }
-      def enqueue_formulae(formula_installers, download_queue:)
+      sig { params(formula_installers: T::Array[FormulaInstaller], fetch_pool: Homebrew::FetchPool).returns(T::Array[FormulaInstaller]) }
+      def enqueue_formulae(formula_installers, fetch_pool:)
         fetch_formulae(
           formula_installers,
-          download_queue:,
+          fetch_pool:,
           fetch_after_enqueue:     false,
-          shutdown_download_queue: false,
+          shutdown_fetch_pool: false,
           show_downloads_heading:  false,
         )
       end

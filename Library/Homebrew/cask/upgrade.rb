@@ -72,7 +72,7 @@ module Cask
         quarantine:          T.nilable(T::Boolean),
         require_sha:         T.nilable(T::Boolean),
         skip_prefetch:       T::Boolean,
-        download_queue:      T.nilable(Homebrew::DownloadQueue),
+        fetch_pool:      T.nilable(Homebrew::FetchPool),
       ).returns(T::Boolean)
     }
     def self.upgrade_casks!(
@@ -90,7 +90,7 @@ module Cask
       quarantine: nil,
       require_sha: nil,
       skip_prefetch: false,
-      download_queue: nil
+      fetch_pool: nil
     )
       quarantine = true if quarantine.nil?
 
@@ -138,14 +138,14 @@ module Cask
 
       return false if upgradable_casks.empty?
 
-      created_download_queue = T.let(false, T::Boolean)
-      download_queue ||= if !dry_run && !skip_prefetch
-         created_download_queue = true
-         Homebrew::DownloadQueue.new(pour: true)
+      created_fetch_pool = T.let(false, T::Boolean)
+      fetch_pool ||= if !dry_run && !skip_prefetch
+         created_fetch_pool = true
+         Homebrew::FetchPool.new(pour: true)
       end
 
       if !dry_run && !skip_prefetch
-        prefetch_download_queue = download_queue || Homebrew.default_download_queue
+        prefetch_fetch_pool = fetch_pool || Homebrew.default_fetch_pool
         begin
           fetchable_casks = upgradable_casks.map(&:last)
           fetchable_cask_installers = fetchable_casks.map do |cask|
@@ -153,7 +153,7 @@ module Cask
             # rubocop:disable Style/DoubleNegation
             Installer.new(cask, binaries: !!binaries, verbose: !!verbose, force: !!force,
                                                  skip_cask_deps: !!skip_cask_deps, require_sha: !!require_sha,
-                                                 upgrade: true, quarantine:, download_queue: prefetch_download_queue,
+                                                 upgrade: true, quarantine:, fetch_pool: prefetch_fetch_pool,
                                                  defer_fetch: true)
             # rubocop:enable Style/DoubleNegation
           end
@@ -164,9 +164,9 @@ module Cask
           oh1 "Fetching downloads for: #{fetchable_casks_sentence}", truncate: false
 
           fetchable_cask_installers.each(&:enqueue_downloads)
-          prefetch_download_queue.fetch
+          prefetch_fetch_pool.fetch
         ensure
-          prefetch_download_queue.shutdown if created_download_queue
+          prefetch_fetch_pool.shutdown if created_fetch_pool
         end
       end
 
@@ -180,13 +180,13 @@ module Cask
         .join("\n")
       return true if dry_run
 
-      download_queue ||= Homebrew.default_download_queue
+      fetch_pool ||= Homebrew.default_fetch_pool
 
       upgradable_casks.each do |(old_cask, new_cask)|
         upgrade_cask(
           old_cask, new_cask,
           binaries:, force:, skip_cask_deps:, verbose:,
-          quarantine:, require_sha:, download_queue:
+          quarantine:, require_sha:, fetch_pool:
         )
       rescue => e
         new_exception = e.exception("#{new_cask.full_name}: #{e}")
@@ -212,12 +212,12 @@ module Cask
         require_sha:    T.nilable(T::Boolean),
         skip_cask_deps: T.nilable(T::Boolean),
         verbose:        T.nilable(T::Boolean),
-        download_queue: Homebrew::DownloadQueue,
+        fetch_pool: Homebrew::FetchPool,
       ).void
     }
     def self.upgrade_cask(
       old_cask, new_cask,
-      binaries:, force:, quarantine:, require_sha:, skip_cask_deps:, verbose:, download_queue:
+      binaries:, force:, quarantine:, require_sha:, skip_cask_deps:, verbose:, fetch_pool:
     )
       require "cask/installer"
 
@@ -245,7 +245,7 @@ module Cask
         require_sha:,
         upgrade:        true,
         quarantine:,
-        download_queue:,
+        fetch_pool:,
         defer_fetch:    true,
       }.compact
 
